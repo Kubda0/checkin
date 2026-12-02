@@ -32,15 +32,68 @@
   .late .when { color:var(--warn); }
   .err { color:var(--warn); margin-top:10px; min-height:1em; }
   .empty { color:var(--muted); padding:8px 4px; }
-  .link { font-size:14px; word-break:break-all; color:var(--muted); }
+  .hero { text-align:center; padding:28px 8px 8px; }
+  .hero .mark { width:64px; height:64px; margin:0 auto 12px; border-radius:50%; background:var(--accent); display:grid; place-items:center; box-shadow:0 6px 18px rgba(47,111,79,.25); }
+  .hero h1 { font-family:ui-serif, "New York", Georgia, serif; font-size:36px; font-weight:600; margin:0; }
+  .hero p { color:var(--muted); margin:6px 0 0; font-size:18px; }
+  .disclaimer { background:#fbf1ea; border-color:#ecd2c2; color:#6b4a3a; font-size:15px; margin:18px 0 26px; }
+  .steps { list-style:none; margin:0; padding:0; }
+  .steps li { display:flex; gap:14px; align-items:flex-start; padding:10px 0; }
+  .steps .n { flex:none; width:32px; height:32px; border-radius:50%; background:#e6efe9; color:var(--accent); font-weight:700; display:grid; place-items:center; }
+  .people { display:grid; gap:10px; }
+  .person { display:flex; align-items:center; gap:14px; padding:14px 16px; background:var(--card); border:1px solid var(--line); border-radius:14px; color:var(--ink); text-decoration:none; font-size:20px; font-weight:500; box-shadow:0 1px 2px rgba(0,0,0,.04); transition:transform .1s, box-shadow .1s; }
+  .person:hover, .person:focus-visible { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.08); }
+  .person .av { flex:none; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:700; font-size:18px; }
+  .person .nm { flex:1; }
+  .person .go { color:var(--muted); font-size:24px; }
+  .big { width:100%; padding:16px; font-size:19px; border-radius:12px; margin-top:14px; }
+  a { color:var(--accent); }
+  .notes p { margin:0 0 12px; font-size:16px; }
+  .notes p:last-child { margin-bottom:0; }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body>
 <main>
+  <!-- Main page: everyone's names -->
+  <section id="home" hidden>
+    <div class="hero">
+      <div class="mark" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </div>
+      <h1>Check-in</h1>
+      <p>A simple way to let friends know you're okay</p>
+    </div>
+
+    <div class="card disclaimer">This is a test app, not a finished service. There is no promise that it works, that it will be maintained, or that it will stay available. Do not rely on it for anyone's safety.</div>
+
+    <h2>Who are you?</h2>
+    <p class="sub">Please click your name, or “I’m new — sign me up” if your name is not listed.</p>
+    <div class="people" id="people"></div>
+    <button type="button" class="big" id="showSignup">I’m new — sign me up</button>
+
+    <h2>How it works</h2>
+    <div class="card">
+      <ol class="steps">
+        <li><span class="n">1</span><span>Choose the times you want to check in: every day at the same time, or once on a certain date. No one else is told your times.</span></li>
+        <li><span class="n">2</span><span>Check the box on your page any time before each check-in time.</span></li>
+        <li><span class="n">3</span><span>If the box isn't checked by that time, you get an email saying you forgot. You then have 15 minutes to check the box.</span></li>
+        <li><span class="n">4</span><span>If it still isn't checked after 15 minutes, your friends get an email saying you did not check in.</span></li>
+      </ol>
+    </div>
+
+    <h2>Notes</h2>
+    <div class="card notes">
+      <p><strong>1. Email for now.</strong> We are using emails to start. Text messages require approval, which takes a few days, so we can try this with email and move to text messages if we think this app is worth developing.</p>
+      <p><strong>2. Each email address must be approved.</strong> For now, in this early stage, every email address added must be approved by the owner of that address. That person will receive an email from Amazon Web Services, which runs the email service this app uses. The email asks them to confirm that the address is theirs, so that this app can send check-in emails to it. Amazon does not use the address for anything else. Confirming is done by clicking the long link inside the email (until we can get a different, general approval). This is safe.</p>
+      <p><strong>3. A login page is coming.</strong> Right now anyone using this page can open and change anyone's check-in page. A login page will be added later so that only the owner of a page can change it.</p>
+    </div>
+  </section>
+
   <!-- Sign up -->
   <section id="signup" hidden>
-    <h1>Check-in</h1>
+    <p><a href="#" class="back">← Everyone</a></p>
+    <h1>Sign up</h1>
     <p class="sub">Pick times to check in. If you miss one, you get an email. If you still haven't checked in 15 minutes later, your friends get an email.</p>
     <form id="signupForm" class="card">
       <label for="sName">Your name</label>
@@ -56,8 +109,9 @@
 
   <!-- Person's page -->
   <section id="page" hidden>
+    <p><a href="#" class="back">← Everyone</a></p>
     <h1 id="hello"></h1>
-    <p class="sub">Check the box any time before it's due.</p>
+    <p class="sub">Check the box any time before it's due. If you miss a time, you'll get an email, and you then have 15 minutes to check the box before your friends are emailed.</p>
 
     <div class="card" id="checks"></div>
 
@@ -72,13 +126,6 @@
       <div style="margin-top:16px"><button type="submit">Add</button></div>
       <div class="err" id="aErr"></div>
     </form>
-
-    <h2>Your private link</h2>
-    <div class="card">
-      <div class="link" id="myLink"></div>
-      <p style="font-size:14px;color:var(--muted);margin:8px 0 12px">There's no login. Anyone with this link can see and change this page, so bookmark it and keep it to yourself.</p>
-      <button type="button" id="copyLink">Copy link</button>
-    </div>
 
     <h2>Settings</h2>
     <form id="setForm" class="card">
@@ -105,8 +152,6 @@ const tzHere = Intl.DateTimeFormat().resolvedOptions().timeZone;
 let token = location.hash.slice(1);
 let data = null;
 
-function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
-function recall(k) { try { return localStorage.getItem(k); } catch { return null; } }
 
 async function call(method, path, body) {
   const r = await fetch(API + path, {
@@ -120,7 +165,7 @@ async function call(method, path, body) {
 
 const friendsList = (s) => s.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
 
-function show(id) { for (const s of ['signup', 'page', 'missing']) $(s).hidden = s !== id; }
+function show(id) { for (const s of ['home', 'signup', 'page', 'missing']) $(s).hidden = s !== id; }
 
 function dayWord(ms) {
   const d = new Date(ms), t = new Date();
@@ -177,8 +222,6 @@ function render() {
     row.append(cb, what, del);
     box.append(row);
   }
-  const link = `${location.origin}${location.pathname}#${token}`;
-  $('myLink').textContent = link;
   if (document.activeElement?.closest('#setForm') == null) {
     $('eName').value = data.name;
     $('eEmail').value = data.email;
@@ -189,16 +232,40 @@ function render() {
 
 function alertBox(e) { $('aErr').textContent = e.message; }
 
+async function showHome() {
+  show('home');
+  const box = $('people');
+  box.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const { people } = await call('GET', '/people');
+    box.replaceChildren();
+    if (!people.length) box.innerHTML = '<div class="empty">No one has signed up yet.</div>';
+    const colors = ['#2f6f4f', '#3a6ea5', '#8a5a9e', '#b4452c', '#a07a1f', '#2f7f86', '#6b6a65'];
+    for (const p of people) {
+      const a = document.createElement('a');
+      a.className = 'person'; a.href = '#' + p.token;
+      let h = 0; for (const c of p.name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      const av = document.createElement('span');
+      av.className = 'av'; av.style.background = colors[h % colors.length];
+      av.textContent = p.name.trim().charAt(0).toUpperCase();
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
+      const go = document.createElement('span'); go.className = 'go'; go.textContent = '›'; go.setAttribute('aria-hidden', 'true');
+      a.append(av, nm, go);
+      box.append(a);
+    }
+  } catch { box.innerHTML = '<div class="empty">Could not load. Try again shortly.</div>'; }
+}
+
 async function open() {
-  token = location.hash.slice(1) || recall('checkinToken') || '';
-  if (!token) { show('signup'); return; }
-  if (location.hash.slice(1) !== token) history.replaceState(null, '', '#' + token);
+  token = location.hash.slice(1);
+  data = null;
+  if (!token) { showHome(); return; }
   try {
     data = await call('GET', `/u/${token}`);
-    store('checkinToken', token);
     show('page'); render();
+    window.scrollTo(0, 0);
   } catch (e) {
-    if (e.status === 404) { store('checkinToken', null); show('missing'); }
+    if (e.status === 404) show('missing');
     else { show('page'); $('hello').textContent = 'Could not load. Try again shortly.'; }
   }
 }
@@ -209,8 +276,8 @@ $('signupForm').onsubmit = async (ev) => {
     const r = await call('POST', '/signup', {
       name: $('sName').value, email: $('sEmail').value, tz: tzHere, friends: friendsList($('sFriends').value),
     });
-    token = r.token; store('checkinToken', token);
-    location.hash = token;
+    $('signupForm').reset();
+    location.hash = r.token;
   } catch (e) { $('sErr').textContent = e.message; }
 };
 
@@ -232,18 +299,14 @@ $('setForm').onsubmit = async (ev) => {
   } catch (e) { $('eErr').textContent = e.message; }
 };
 
-$('copyLink').onclick = async () => {
-  try { await navigator.clipboard.writeText($('myLink').textContent); $('copyLink').textContent = 'Copied'; }
-  catch { $('copyLink').textContent = 'Select and copy the link above'; }
-  setTimeout(() => $('copyLink').textContent = 'Copy link', 2000);
-};
-
 $('deleteAll').onclick = async () => {
   if (!confirm('Delete your check-in page and all its times? This can’t be undone.')) return;
-  try { await call('DELETE', `/u/${token}`); store('checkinToken', null); location.hash = ''; show('signup'); } catch (e) { alertBox(e); }
+  try { await call('DELETE', `/u/${token}`); location.hash = ''; } catch (e) { alertBox(e); }
 };
 
-$('startOver').onclick = (ev) => { ev.preventDefault(); store('checkinToken', null); history.replaceState(null, '', location.pathname); show('signup'); };
+$('startOver').onclick = (ev) => { ev.preventDefault(); location.hash = ''; };
+$('showSignup').onclick = () => show('signup');
+for (const a of document.querySelectorAll('.back')) a.onclick = (ev) => { ev.preventDefault(); if (location.hash) location.hash = ''; else showHome(); };
 
 window.addEventListener('hashchange', open);
 setInterval(() => { if (!$('page').hidden && document.visibilityState === 'visible' && token) call('GET', `/u/${token}`).then((d) => { data = d; render(); }).catch(() => {}); }, 60000);

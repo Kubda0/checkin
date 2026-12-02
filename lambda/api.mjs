@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { GetCommand, PutCommand, UpdateCommand, DeleteCommand } from '@aws-sdk/lib-dynamodb';
+import { GetCommand, PutCommand, UpdateCommand, DeleteCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
+import { SESv2Client, CreateEmailIdentityCommand } from '@aws-sdk/client-sesv2';
 import { ddb, TABLE } from './db.mjs';
 import { boxFor, isValidTz } from './schedule.mjs';
 
@@ -10,6 +11,21 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 class Bad extends Error {}
+
+// While SES is in the sandbox it only delivers to verified addresses, so ask SES to send a
+// verification email to each new address. Turn off with AUTO_VERIFY=false once production access is granted.
+const ses = new SESv2Client({});
+async function requestVerification(addresses) {
+  if (process.env.AUTO_VERIFY === 'false') return;
+  await Promise.all(addresses.map(async (a) => {
+    try {
+      await ses.send(new CreateEmailIdentityCommand({ EmailIdentity: a }));
+      console.log(JSON.stringify({ verificationRequested: a.replace(/^(.).*@/, '$1***@') }));
+    } catch (e) {
+      if (e.name !== 'AlreadyExistsException') console.error('verify request failed', e.name);
+    }
+  }));
+}
 const reply = (status, body) => ({
   statusCode: status,
   headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -61,7 +77,24 @@ export async function handler(event) {
       const id = randomBytes(18).toString('base64url');
       const item = { id, ...prof, times: {}, createdAt: now };
       await ddb.send(new PutCommand({ TableName: TABLE, Item: item, ConditionExpression: 'attribute_not_exists(id)' }));
+      await requestVerification([prof.email, ...prof.friends]);
       return reply(200, { token: id, ...view(item, now) });
+    }
+
+    // Main page list: names and links only (temporary until there is a login).
+    if (route === 'GET /people') {
+      const people = [];
+      let startKey;
+      do {
+        const page = await ddb.send(new ScanCommand({
+          TableName: TABLE, ExclusiveStartKey: startKey,
+          ProjectionExpression: 'id, #n', ExpressionAttributeNames: { '#n': 'name' },
+        }));
+        startKey = page.LastEvaluatedKey;
+        for (const p of page.Items ?? []) people.push({ name: p.name, token: p.id });
+      } while (startKey);
+      people.sort((a, b) => a.name.localeCompare(b.name));
+      return reply(200, { people });
     }
 
     if (!token || token.length < 20) return reply(404, { error: 'Not found' });
@@ -80,6 +113,7 @@ export async function handler(event) {
         ExpressionAttributeValues: { ':n': prof.name, ':e': prof.email, ':tz': prof.tz, ':f': prof.friends },
         ReturnValues: 'ALL_NEW',
       }));
+      await requestVerification([prof.email, ...prof.friends]);
       return reply(200, view(r.Attributes, now));
     }
 

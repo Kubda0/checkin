@@ -59,6 +59,10 @@ export class CheckinStack extends cdk.Stack {
       logRetention: logs.RetentionDays.ONE_MONTH,
     });
     table.grantReadWriteData(apiFn);
+    apiFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['ses:CreateEmailIdentity'],
+      resources: ['*'],
+    }));
 
     const api = new apigwv2.HttpApi(this, 'Api', {
       corsPreflight: {
@@ -73,6 +77,7 @@ export class CheckinStack extends cdk.Stack {
     const integ = new HttpLambdaIntegration('ApiInteg', apiFn);
     const routes: [string, apigwv2.HttpMethod][] = [
       ['/signup', apigwv2.HttpMethod.POST],
+      ['/people', apigwv2.HttpMethod.GET],
       ['/u/{token}', apigwv2.HttpMethod.GET],
       ['/u/{token}', apigwv2.HttpMethod.PUT],
       ['/u/{token}', apigwv2.HttpMethod.DELETE],
