@@ -1,0 +1,6 @@
+node_modules/
+cdk.out/
+cdk.context.json
+cdk-outputs.json
+site.zip
+web/config.js

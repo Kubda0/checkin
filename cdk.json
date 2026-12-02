@@ -1,0 +1,9 @@
+{
+  "app": "npx ts-node --prefer-ts-exts bin/checkin.ts",
+  "context": {
+    "domainName": "checkin.alunazee.org",
+    "hostedZone": "alunazee.org",
+    "fromAddress": "checkin@alunazee.org",
+    "createSesIdentity": "true"
+  }
+}

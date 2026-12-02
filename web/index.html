@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Check-in</title>
+<script src="config.js"></script>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --muted:#6b6a65; --line:#e2e0d9; --accent:#2f6f4f; --warn:#b4452c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:520px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:28px 0 10px; }
+  p.sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:block; font-size:14px; color:var(--muted); margin:12px 0 4px; }
+  input, select, textarea { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  textarea { min-height:84px; }
+  button { font:inherit; border:0; border-radius:8px; padding:11px 16px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.plain { background:none; color:var(--muted); padding:6px 8px; }
+  button.danger { background:none; color:var(--warn); padding:6px 8px; }
+  .row { display:flex; gap:10px; align-items:end; }
+  .row > * { flex:1; }
+  .check { display:flex; align-items:center; gap:14px; padding:14px 4px; border-bottom:1px solid var(--line); }
+  .check:last-child { border-bottom:0; }
+  .check input[type=checkbox] { width:30px; height:30px; flex:none; accent-color:var(--accent); }
+  .check .what { flex:1; }
+  .check .when { font-weight:600; }
+  .check .rep { font-size:14px; color:var(--muted); }
+  .late .when { color:var(--warn); }
+  .err { color:var(--warn); margin-top:10px; min-height:1em; }
+  .empty { color:var(--muted); padding:8px 4px; }
+  .link { font-size:14px; word-break:break-all; color:var(--muted); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- Sign up -->
+  <section id="signup" hidden>
+    <h1>Check-in</h1>
+    <p class="sub">Pick times to check in. If you miss one, you get an email. If you still haven't checked in 15 minutes later, your friends get an email.</p>
+    <form id="signupForm" class="card">
+      <label for="sName">Your name</label>
+      <input id="sName" required maxlength="60" autocomplete="name">
+      <label for="sEmail">Your email</label>
+      <input id="sEmail" type="email" required autocomplete="email">
+      <label for="sFriends">Friends to notify (one email per line, up to 5)</label>
+      <textarea id="sFriends" required></textarea>
+      <div style="margin-top:16px"><button type="submit">Create my check-in page</button></div>
+      <div class="err" id="sErr"></div>
+    </form>
+  </section>
+
+  <!-- Person's page -->
+  <section id="page" hidden>
+    <h1 id="hello"></h1>
+    <p class="sub">Check the box any time before it's due.</p>
+
+    <div class="card" id="checks"></div>
+
+    <h2>Add a check-in time</h2>
+    <form id="addForm" class="card">
+      <div class="row">
+        <div><label for="aTime">Time</label><input id="aTime" type="time" required></div>
+        <div><label for="aRepeat">Repeat</label>
+          <select id="aRepeat"><option value="daily">Every day</option><option value="once">Once</option></select></div>
+      </div>
+      <div id="dateWrap" hidden><label for="aDate">Date</label><input id="aDate" type="date"></div>
+      <div style="margin-top:16px"><button type="submit">Add</button></div>
+      <div class="err" id="aErr"></div>
+    </form>
+
+    <h2>Your private link</h2>
+    <div class="card">
+      <div class="link" id="myLink"></div>
+      <p style="font-size:14px;color:var(--muted);margin:8px 0 12px">There's no login. Anyone with this link can see and change this page, so bookmark it and keep it to yourself.</p>
+      <button type="button" id="copyLink">Copy link</button>
+    </div>
+
+    <h2>Settings</h2>
+    <form id="setForm" class="card">
+      <label for="eName">Your name</label><input id="eName" required maxlength="60">
+      <label for="eEmail">Your email</label><input id="eEmail" type="email" required>
+      <label for="eFriends">Friends to notify (one email per line)</label><textarea id="eFriends" required></textarea>
+      <label>Time zone</label><div id="eTz" style="padding:4px 0"></div>
+      <div style="margin-top:12px"><button type="submit">Save</button></div>
+      <div class="err" id="eErr"></div>
+    </form>
+    <p style="margin-top:24px"><button type="button" class="danger" id="deleteAll">Delete my check-in page</button></p>
+  </section>
+
+  <section id="missing" hidden>
+    <h1>Page not found</h1>
+    <p class="sub">This link doesn't match a check-in page. <a href="#" id="startOver">Start a new one</a>.</p>
+  </section>
+</main>
+
+<script>
+const API = (window.CHECKIN_API || '').replace(/\/$/, '');
+const $ = (id) => document.getElementById(id);
+const tzHere = Intl.DateTimeFormat().resolvedOptions().timeZone;
+let token = location.hash.slice(1);
+let data = null;
+
+function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
+function recall(k) { try { return localStorage.getItem(k); } catch { return null; } }
+
+async function call(method, path, body) {
+  const r = await fetch(API + path, {
+    method, headers: body ? { 'content-type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { status: r.status });
+  return j;
+}
+
+const friendsList = (s) => s.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+
+function show(id) { for (const s of ['signup', 'page', 'missing']) $(s).hidden = s !== id; }
+
+function dayWord(ms) {
+  const d = new Date(ms), t = new Date();
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(d) - start(t)) / 864e5);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  if (diff === -1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+const clock = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+function clock24(hhmm) { const [h, m] = hhmm.split(':'); const d = new Date(); d.setHours(+h, +m, 0, 0); return clock(d.getTime()); }
+
+function render() {
+  $('hello').textContent = data.name;
+  const box = $('checks');
+  box.replaceChildren();
+  if (!data.times.length) {
+    box.innerHTML = '<div class="empty">No check-in times yet. Add one below.</div>';
+  }
+  for (const t of data.times) {
+    const row = document.createElement('div');
+    row.className = 'check' + (t.box?.late ? ' late' : '');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.setAttribute('aria-label', 'Check in');
+    const what = document.createElement('div');
+    what.className = 'what';
+    const when = document.createElement('div');
+    when.className = 'when';
+    const rep = document.createElement('div');
+    rep.className = 'rep';
+    if (t.box) {
+      cb.checked = t.box.checked;
+      cb.disabled = t.box.checked;
+      when.textContent = `${dayWord(t.box.dueMs)} ${clock(t.box.dueMs)}` + (t.box.checked ? ' — checked in' : t.box.late ? ' — late, check in now' : '');
+      cb.onchange = async () => {
+        cb.disabled = true;
+        try { data = await call('POST', `/u/${token}/times/${t.id}/check`); render(); }
+        catch (e) { cb.checked = false; cb.disabled = false; alertBox(e); }
+      };
+    } else {
+      cb.checked = true; cb.disabled = true;
+      when.textContent = 'Done';
+    }
+    rep.textContent = t.repeat === 'once' ? `Once, ${t.date} at ${clock24(t.time)}` : `Every day at ${clock24(t.time)}`;
+    what.append(when, rep);
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'plain'; del.textContent = 'Remove';
+    del.onclick = async () => {
+      if (!confirm('Remove this check-in time?')) return;
+      try { data = await call('DELETE', `/u/${token}/times/${t.id}`); render(); } catch (e) { alertBox(e); }
+    };
+    row.append(cb, what, del);
+    box.append(row);
+  }
+  const link = `${location.origin}${location.pathname}#${token}`;
+  $('myLink').textContent = link;
+  if (document.activeElement?.closest('#setForm') == null) {
+    $('eName').value = data.name;
+    $('eEmail').value = data.email;
+    $('eFriends').value = data.friends.join('\n');
+  }
+  $('eTz').textContent = data.tz + (data.tz !== tzHere ? ` (this device is ${tzHere}; Save to switch)` : '');
+}
+
+function alertBox(e) { $('aErr').textContent = e.message; }
+
+async function open() {
+  token = location.hash.slice(1) || recall('checkinToken') || '';
+  if (!token) { show('signup'); return; }
+  if (location.hash.slice(1) !== token) history.replaceState(null, '', '#' + token);
+  try {
+    data = await call('GET', `/u/${token}`);
+    store('checkinToken', token);
+    show('page'); render();
+  } catch (e) {
+    if (e.status === 404) { store('checkinToken', null); show('missing'); }
+    else { show('page'); $('hello').textContent = 'Could not load. Try again shortly.'; }
+  }
+}
+
+$('signupForm').onsubmit = async (ev) => {
+  ev.preventDefault(); $('sErr').textContent = '';
+  try {
+    const r = await call('POST', '/signup', {
+      name: $('sName').value, email: $('sEmail').value, tz: tzHere, friends: friendsList($('sFriends').value),
+    });
+    token = r.token; store('checkinToken', token);
+    location.hash = token;
+  } catch (e) { $('sErr').textContent = e.message; }
+};
+
+$('aRepeat').onchange = () => { $('dateWrap').hidden = $('aRepeat').value !== 'once'; $('aDate').required = !$('dateWrap').hidden; };
+
+$('addForm').onsubmit = async (ev) => {
+  ev.preventDefault(); $('aErr').textContent = '';
+  try {
+    data = await call('POST', `/u/${token}/times`, { time: $('aTime').value, repeat: $('aRepeat').value, date: $('aDate').value });
+    $('aTime').value = ''; render();
+  } catch (e) { $('aErr').textContent = e.message; }
+};
+
+$('setForm').onsubmit = async (ev) => {
+  ev.preventDefault(); $('eErr').textContent = '';
+  try {
+    data = await call('PUT', `/u/${token}`, { name: $('eName').value, email: $('eEmail').value, tz: tzHere, friends: friendsList($('eFriends').value) });
+    document.activeElement?.blur(); render(); $('eErr').textContent = 'Saved.';
+  } catch (e) { $('eErr').textContent = e.message; }
+};
+
+$('copyLink').onclick = async () => {
+  try { await navigator.clipboard.writeText($('myLink').textContent); $('copyLink').textContent = 'Copied'; }
+  catch { $('copyLink').textContent = 'Select and copy the link above'; }
+  setTimeout(() => $('copyLink').textContent = 'Copy link', 2000);
+};
+
+$('deleteAll').onclick = async () => {
+  if (!confirm('Delete your check-in page and all its times? This can’t be undone.')) return;
+  try { await call('DELETE', `/u/${token}`); store('checkinToken', null); location.hash = ''; show('signup'); } catch (e) { alertBox(e); }
+};
+
+$('startOver').onclick = (ev) => { ev.preventDefault(); store('checkinToken', null); history.replaceState(null, '', location.pathname); show('signup'); };
+
+window.addEventListener('hashchange', open);
+setInterval(() => { if (!$('page').hidden && document.visibilityState === 'visible' && token) call('GET', `/u/${token}`).then((d) => { data = d; render(); }).catch(() => {}); }, 60000);
+open();
+</script>
+</body>
+</html>
